@@ -84,33 +84,35 @@ function serveStatic(req, res, pathname) {
   });
 }
 
+export default async function handler(req, res) {
+  const parsedUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+  const pathname = parsedUrl.pathname.replace(/\/$/, "") || "/";
+
+  const salaMatch = pathname.match(/^\/api\/sala\/([^/]+)$/);
+  if (salaMatch) {
+    const queryObj = Object.fromEntries(parsedUrl.searchParams.entries());
+    queryObj.codigo = decodeURIComponent(salaMatch[1]);
+    req.query = queryObj;
+    return salasEstado(req, res);
+  }
+
+  if (API_ROUTES.has(pathname)) {
+    req.query = Object.fromEntries(parsedUrl.searchParams.entries());
+    return API_ROUTES.get(pathname)(req, res);
+  }
+
+  if (pathname.startsWith("/api/")) {
+    res.statusCode = 404;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.end(JSON.stringify({ erro: `Rota de API não encontrada: ${pathname}` }));
+    return;
+  }
+
+  return serveStatic(req, res, pathname);
+}
+
 export function createAppServer() {
-  return http.createServer(async (req, res) => {
-    const parsedUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
-    const pathname = parsedUrl.pathname.replace(/\/$/, "") || "/";
-
-    const salaMatch = pathname.match(/^\/api\/sala\/([^/]+)$/);
-    if (salaMatch) {
-      const queryObj = Object.fromEntries(parsedUrl.searchParams.entries());
-      queryObj.codigo = decodeURIComponent(salaMatch[1]);
-      req.query = queryObj;
-      return salasEstado(req, res);
-    }
-
-    if (API_ROUTES.has(pathname)) {
-      req.query = Object.fromEntries(parsedUrl.searchParams.entries());
-      return API_ROUTES.get(pathname)(req, res);
-    }
-
-    if (pathname.startsWith("/api/")) {
-      res.statusCode = 404;
-      res.setHeader("Content-Type", "application/json; charset=utf-8");
-      res.end(JSON.stringify({ erro: `Rota de API não encontrada: ${pathname}` }));
-      return;
-    }
-
-    return serveStatic(req, res, pathname);
-  });
+  return http.createServer(handler);
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
