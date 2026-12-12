@@ -115,14 +115,10 @@ export function createAppServer() {
   return http.createServer(handler);
 }
 
-// A Vercel usa o default export deste arquivo como handler da função.
-const app = createAppServer();
-export default app;
-
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 if (isMain) {
   const PORT = Number(process.env.PORT || 3000);
-  const server = app;
+  const server = createAppServer();
   server.listen(PORT, () => {
     console.log(`\n[RPG Online V2] Servidor rodando em http://localhost:${PORT}`);
     if (!process.env.DATABASE_URL || process.env.DATABASE_URL.includes("SEU_PROJETO")) {
